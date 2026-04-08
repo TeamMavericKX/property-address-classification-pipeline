@@ -1,6 +1,38 @@
-# Property Address Classification Pipeline
+<h1 align="center">Property Address Classification Pipeline</h1>
 
-An end-to-end machine learning pipeline for classifying Indian property addresses into predefined categories. This repository contains the complete project: data, exploratory analysis, preprocessing, feature engineering, model training, evaluation, and deployment-ready artifacts.
+<p align="center">
+  <em>An end-to-end ML pipeline for classifying Indian property addresses into predefined categories</em>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.8+-blue?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/scikit--learn-1.x-orange?logo=scikit-learn&logoColor=white" alt="scikit-learn">
+  <img src="https://img.shields.io/badge/License-MIT-green?logo=opensourceinitiative&logoColor=white" alt="License">
+  <img src="https://img.shields.io/badge/Macro_F1-0.88-blueviolet" alt="Macro F1">
+  <img src="https://img.shields.io/badge/Accuracy-89.62%25-success" alt="Accuracy">
+</p>
+
+---
+
+## Table of Contents
+
+- [Problem Statement](#problem-statement)
+- [The Challenge: Why This Problem Is Hard](#the-challenge-why-this-problem-is-hard)
+- [Approach: How I Solved It](#approach-how-i-solved-it)
+  - [Phase 1: Deep Forensic Data Analysis](#phase-1-deep-forensic-data-analysis)
+  - [Phase 2: 13-Step Text Preprocessing Pipeline](#phase-2-13-step-text-preprocessing-pipeline)
+  - [Phase 3: Hybrid Feature Engineering](#phase-3-hybrid-feature-engineering)
+  - [Phase 4: Model Training & Selection](#phase-4-model-training--selection)
+  - [Phase 5: Robustness & Security Audit](#phase-5-robustness--security-audit)
+- [Pipeline Architecture](#pipeline-architecture)
+- [Results](#results)
+- [Data Challenges & Solutions](#data-challenges--solutions)
+- [Repository Structure](#repository-structure)
+- [Quick Start](#quick-start)
+- [Key Design Decisions](#key-design-decisions)
+- [Author](#author)
+
+---
 
 ## Problem Statement
 
@@ -13,6 +45,8 @@ Classify raw Indian property address strings into one of five categories:
 | `others` | 1,221 (12.9%) | Ambiguous, incomplete, or unclassifiable addresses | "Test", `{"status": "error"}`, "Na Na" |
 | `commercial unit` | 1,088 (11.5%) | Shops, stalls, offices, showrooms | "Shop No 850, Shradhha Complex, First Floor" |
 | `landparcel` | 1,005 (10.6%) | Raw land, agricultural land, survey-number entries | "Sy. No. 1388/1, Mandal Mangalagiri, Village Chebrolu" |
+
+---
 
 ## The Challenge: Why This Problem Is Hard
 
@@ -32,6 +66,8 @@ The two hardest classification boundaries:
 1. **`landparcel` vs `houseorplot`** — Both share land vocabulary (survey numbers, khasra, village, mandal). The difference: `landparcel` = raw land with NO structure. `houseorplot` = land WITH a dwelling mentioned.
 2. **`others` vs everything** — Defined by the *absence* of clear signals. Short, vague, broken entries.
 
+---
+
 ## Approach: How I Solved It
 
 ### Phase 1: Deep Forensic Data Analysis
@@ -40,9 +76,11 @@ Before writing any model code, I performed a thorough forensic analysis:
 
 - Catalogued every type of noise across 9,442 training samples
 - Built keyword frequency tables per category to quantify discriminative power
-- Found near-perfect signals: `flat` -> flat (97%+), `shop` -> commercial unit (97%+)
+- Found near-perfect signals: `flat` → flat (97%+), `shop` → commercial unit (97%+)
 - Found dangerous ambiguity: `plot` appears heavily in 3+ categories, `survey` in 4 categories
 - Analyzed the `others` class composition: JSON errors, bare city names, incomplete addresses, property numbers only
+
+---
 
 ### Phase 2: 13-Step Text Preprocessing Pipeline
 
@@ -52,17 +90,19 @@ Each step was designed for a specific noise pattern discovered in Phase 1:
 |---|---|---|
 | 1 | JSON garbage detection | 5 entries are literally `{"status": "error"}` |
 | 2 | Unicode NFKD normalization | Decompose smart quotes, ligatures |
-| 3 | Smart quote -> ASCII | `\u201c \u201d` -> `"`, `\u2018 \u2019` -> `'` |
+| 3 | Smart quote → ASCII | `" "` → `"`, `' '` → `'` |
 | 4 | Strip non-ASCII | Remove Indic script fragments that won't generalize |
 | 5 | Lowercase | Unify mixed casing |
 | 6 | Whitespace normalization | Collapse `\n`, `\r`, `\t`, multi-spaces |
 | 7 | Na placeholder removal | Standalone "Na" tokens (NOT "Nagar") |
-| 8 | Abbreviation normalization | 30+ patterns: `Sy. No.` -> `survey_no`, etc. |
+| 8 | Abbreviation normalization | 30+ patterns: `Sy. No.` → `survey_no`, etc. |
 | 9 | PIN code removal | 6-digit codes = geographic noise |
 | 10 | Long number removal | Plot/survey numbers (4+ digits) don't generalize |
 | 11 | Punctuation cleanup | Keep hyphens ("flat-301", "a-wing") |
 | 12 | Final whitespace cleanup | Trim and collapse |
-| 13 | Near-empty detection | <3 chars after cleaning -> `garbage_entry` |
+| 13 | Near-empty detection | <3 chars after cleaning → `garbage_entry` |
+
+---
 
 ### Phase 3: Hybrid Feature Engineering
 
@@ -84,6 +124,8 @@ Combined statistical text features with domain expertise:
 | Structure signal | `has_any_structure` | **KEY**: Distinguishes `landparcel` (no structure) from `houseorplot` (has dwelling) |
 | Meta features | `is_garbage`, `text_length`, `word_count`, `digit_ratio`, `has_unit` | Address quality signals |
 
+---
+
 ### Phase 4: Model Training & Selection
 
 4 models trained with balanced class weights:
@@ -94,6 +136,8 @@ Combined statistical text features with domain expertise:
 
 Best model selected by **Macro F1** (ensures minority classes get fair weight), then fine-tuned via **GridSearchCV** with stratified cross-validation.
 
+---
+
 ### Phase 5: Robustness & Security Audit
 
 - 8-point vulnerability audit (data leakage, edge cases, prediction consistency, code quality)
@@ -101,43 +145,82 @@ Best model selected by **Macro F1** (ensures minority classes get fair weight), 
 - Injection pattern testing (SQL, XSS, template injection)
 - Overfitting analysis and cross-validation stability check
 
+---
+
 ## Pipeline Architecture
 
+```mermaid
+flowchart LR
+    A["🔤 Raw Address\nText"] --> B["🧹 13-Step\nPreprocessing"]
+    B --> C["⚙️ Feature\nEngineering"]
+    C --> D["🤖 Model\nTraining"]
+    D --> E["📊 Evaluation\n& Selection"]
+    E --> F["🎯 Prediction"]
+
+    style A fill:#4A90D9,stroke:#2C5F8A,color:#fff
+    style B fill:#E67E22,stroke:#BA6418,color:#fff
+    style C fill:#27AE60,stroke:#1E8449,color:#fff
+    style D fill:#8E44AD,stroke:#6C3483,color:#fff
+    style E fill:#E74C3C,stroke:#C0392B,color:#fff
+    style F fill:#2ECC71,stroke:#27AE60,color:#fff
 ```
-Raw Address Text
-       |
-       v
-[Text Preprocessing — 13-step pipeline]
-  Unicode normalization -> ASCII encoding -> Lowercase
-  Whitespace normalization -> Na removal -> Abbreviation normalization
-  PIN code removal -> Number removal -> Garbage detection
-       |
-       v
-[Feature Engineering — Hybrid approach]
-  TF-IDF (5000 features, bigrams, sublinear TF)
-  + 23 domain-specific keyword features
-  + StandardScaler on keyword features
-  -> Sparse matrix concatenation
-       |
-       v
-[Model Training & Selection]
-  4 models compared -> Best selected by Macro F1
-  -> GridSearchCV hyperparameter tuning
-  -> Stratified cross-validation
-       |
-       v
-[Evaluation & Audit]
-  Classification report + Confusion matrix
-  Per-class F1 + Confidence distribution
-  Overfitting check + CV stability
-  Edge case stress test + Security audit
-       |
-       v
-[Artifacts]
-  classifier_model.pkl + tfidf_vectorizer.pkl
-  label_encoder.pkl + keyword_scaler.pkl
-  predict.py (standalone inference)
-```
+
+<table>
+<tr>
+<td width="50%">
+
+**Preprocessing** (13 steps)
+- Unicode normalization → ASCII encoding
+- Lowercase → Whitespace normalization
+- Na removal → Abbreviation normalization
+- PIN code removal → Number removal
+- Garbage detection
+
+</td>
+<td width="50%">
+
+**Feature Engineering** (hybrid)
+- TF-IDF: 5,000 features, bigrams, sublinear TF
+- 23 domain-specific keyword features
+- StandardScaler on keyword features
+- Sparse matrix concatenation
+
+</td>
+</tr>
+</table>
+
+---
+
+## Results
+
+### Model Comparison
+
+| Model | Macro F1 | Accuracy |
+|---|---|---|
+| Logistic Regression | 0.86 | 0.88 |
+| Linear SVM | 0.87 | 0.89 |
+| **Random Forest** | **0.88** | **0.8962** |
+| Gradient Boosting | 0.87 | 0.89 |
+
+> **Best Model**: Random Forest — selected by Macro F1, fine-tuned via GridSearchCV with stratified cross-validation.
+
+### Confusion Matrix
+
+![Confusion Matrix](confusion_matrix.png)
+
+### Model Comparison Chart
+
+![Model Comparison](model_comparison.png)
+
+### Per-Class F1 Scores
+
+![Per-Class F1](per_class_f1.png)
+
+### Confidence Distribution
+
+![Confidence Distribution](confidence_distribution.png)
+
+---
 
 ## Data Challenges & Solutions
 
@@ -154,6 +237,8 @@ Raw Address Text
 | All-lowercase entries | 1,438 (15.2%) | Entire corpus lowercased for consistency |
 | Very long addresses (>500 chars) | 90 | Kept; TF-IDF handles naturally |
 
+---
+
 ## Repository Structure
 
 ```
@@ -165,17 +250,20 @@ property-address-classification-pipeline/
 │   ├── classifier_model.pkl                    # Trained classifier
 │   ├── tfidf_vectorizer.pkl                    # Fitted TF-IDF vectorizer
 │   ├── label_encoder.pkl                       # Fitted label encoder
-│   └── keyword_scaler.pkl                     # Fitted feature scaler
+│   └── keyword_scaler.pkl                      # Fitted feature scaler
 ├── property_address_classifier.ipynb           # Full pipeline notebook
 ├── predict.py                                  # Standalone prediction script
 ├── approach.txt                                # Methodology report
 ├── confusion_matrix.png                        # Confusion matrix heatmap
 ├── model_comparison.png                        # Model comparison chart
 ├── per_class_f1.png                            # Per-class F1 scores
+├── confidence_distribution.png                 # Prediction confidence distribution
 ├── AI_ML intern Assignment.pdf                 # Original assignment brief
 ├── LICENSE
 └── README.md
 ```
+
+---
 
 ## Quick Start
 
@@ -210,6 +298,8 @@ for addr, category in zip(addresses, results):
 3. Run all cells sequentially
 4. Trained model and artifacts will be saved to `best_model/`
 
+---
+
 ## Key Design Decisions
 
 | Decision | Rationale |
@@ -222,8 +312,15 @@ for addr, category in zip(addresses, results):
 | **Structure-presence feature** | Key discriminator between `landparcel` and `houseorplot` |
 | **Macro F1 for model selection** | Ensures minority classes get equal importance |
 
-## Author
+---
 
-**Kishore Muruganantham**
-- GitHub: [@KishoreMuruganantham](https://github.com/KishoreMuruganantham)
-- Email: kishore.muruganantham@gmail.com
+<p align="center">
+  <strong>Built with</strong><br>
+  Python · scikit-learn · pandas · NumPy · matplotlib · seaborn
+</p>
+
+<p align="center">
+  <strong>Author</strong><br>
+  <a href="https://github.com/KishoreMuruganantham">Kishore Muruganantham</a><br>
+  kishore.muruganantham@gmail.com
+</p>
